@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+test-results/
+screenshots/
+.env
+.env.*
+*.financat
+*.csv
+*.log
+.DS_Store
+Thumbs.db
