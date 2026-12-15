@@ -2,6 +2,7 @@ import { copy, routes, themeLabels } from "../ui/strings.mjs";
 import { badge, button, el, field, icon, select } from "../ui/components.mjs";
 import { idleOptions } from "../models/vault-model.mjs";
 import { financeScreen, periodControl } from "./finance.mjs";
+import { reportsScreen } from "./reports.mjs";
 import { planningScreen } from "./planning.mjs";
 import { p } from "../ui/planning-copy.mjs";
 
@@ -93,6 +94,7 @@ function settingsPage(settings, update, lock, offline) {
 export function screen(route, options) {
   const heading = el("header", { class: "page-heading" }, el("h1", { tabindex: -1 }, routes[route]));
   const content = route === "settings" ? settingsPage(options.settings, options.update, options.lock, options.offline) :
+    route === "reports" ? reportsScreen(options) :
     ["budgets", "savings", "debts", "categories", "recurring"].includes(route) ?
       planningScreen(route, { ...options, periodControl, allowFuture: route === "budgets" }) :
     financeScreen(route, options);

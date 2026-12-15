@@ -9,6 +9,7 @@ import { credentials, screen } from "./views/screens.mjs";
 import { quickFinance } from "./views/finance.mjs";
 import { finance, financeErrors } from "./ui/finance-copy.mjs";
 import { p, planErrors } from "./ui/planning-copy.mjs";
+import { queryErrors } from "./ui/report-copy.mjs";
 import { todayLocal } from "./utils/dates.mjs";
 
 const scope = new URL("../", import.meta.url);
@@ -26,6 +27,8 @@ let toastTimer;
 let sheet;
 let lastActivity;
 let epoch = 0;
+let query = "";
+let reportPreference = { mode: "month" };
 
 function currentRoute() {
   const route = location.hash.slice(2);
@@ -49,7 +52,7 @@ function messageFor(error) {
     const delay = errors.delay(error.details);
     return code === "failedDelay" ? errors.credentials + " " + delay : delay;
   }
-  return planErrors[code] ?? financeErrors[code] ?? errors[code] ?? errors.unexpected;
+  return queryErrors[code] ?? planErrors[code] ?? financeErrors[code] ?? errors[code] ?? errors.unexpected;
 }
 
 function closeSheet() {
@@ -100,8 +103,9 @@ function openSheet(node, trigger) {
       sheetBackPending = true;
       history.back();
     }
-    if (returnFocus?.isConnected) returnFocus.focus();
-    else main.querySelector("h1")?.focus();
+    const fallback = returnFocus?.id ? document.getElementById(returnFocus.id) : null;
+    const target = returnFocus?.isConnected ? returnFocus : fallback ?? main.querySelector("h1");
+    target?.focus();
     returnFocus = undefined;
   });
   node.showModal();
@@ -116,7 +120,9 @@ function stepMonth(step) {
 }
 
 function financeContext() {
-  return { snapshot: vault.snapshot(), open: openSheet, messageFor, run: runFinance, stepMonth, processRules };
+  return { snapshot: vault.snapshot(), open: openSheet, messageFor, run: runFinance, stepMonth, processRules,
+    query, setQuery: value => { query = value; }, reportPreference,
+    setReportPreference: value => { reportPreference = value; } };
 }
 
 let mutationPending = false;
@@ -160,7 +166,7 @@ async function runFinance(command, data) {
         const message = await runFinance("undoTransaction", data);
         if (message && ticket === epoch) notify(message);
       });
-    } else notify(command === "undoTransaction" ? finance.restored : finance.saved);
+    } else if (command !== "saveFilters") notify(command === "undoTransaction" ? finance.restored : finance.saved);
   } catch (error) {
     if (ticket !== epoch) return;
     if (errorCode(error) === "conflict") lock();
@@ -241,6 +247,8 @@ async function refreshGate(ticket = epoch) {
 function lock(refresh = true) {
   epoch += 1;
   vault?.lock();
+  query = "";
+  reportPreference = { mode: "month" };
   clearTimeout(idleTimer);
   returnFocus = undefined;
   lastActivity = undefined;

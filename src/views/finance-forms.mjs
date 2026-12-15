@@ -13,9 +13,9 @@ export const decimalInput = (name, value = "") => el("input", {
 });
 const options = rows => Object.fromEntries(rows.map(row => [row.id, row.name]));
 
-export function editor(title, fields, action, context) {
+export function editor(title, fields, action, context, submitLabel = f.save) {
   const error = el("p", { class: "error", role: "alert" });
-  const submit = button(f.save, "primary", null, "submit");
+  const submit = button(submitLabel, "primary", null, "submit");
   const form = el("form", { class: "finance-form", novalidate: "" }, ...fields, error, submit);
   const node = dialog(title, form, "sheet");
   let pending = false;

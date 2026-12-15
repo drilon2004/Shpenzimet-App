@@ -5,6 +5,7 @@ import { archiveAccount, changeAccount, changeTransaction, project, toggleDeleti
 import { archiveDebt, archiveGoal, copyBudgets, deleteDebt, moveSavings, repayDebt, saveBudget, saveCategory,
   saveDebt, saveGoal, toggleCategory } from "./financial-plans.mjs";
 import { postDue, saveRule, setRuleState } from "./recurrence.mjs";
+import { validateFilters } from "./transaction-query.mjs";
 import { AppError } from "../utils/errors.mjs";
 
 export function createVaultService(repository, clock = Date.now) {
@@ -106,6 +107,7 @@ export function createVaultService(repository, clock = Date.now) {
       if (!active) throw new AppError("interrupted");
       return structuredClone(active.snapshot);
     },
+    saveFilters: input => commit(next => { next.settings.filters = validateFilters(input); }),
     updateSettings: settings => commit(next => { Object.assign(next.settings, settings); }),
     saveAccount: input => commit(next => changeAccount(next, input)),
     archiveAccount: id => commit(next => archiveAccount(next, id)),

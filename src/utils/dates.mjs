@@ -31,3 +31,16 @@ export function formatMonth(month) {
   if (monthFormat.resolvedOptions().locale.startsWith("sq")) return monthFormat.format(date);
   return monthNames[date.getUTCMonth()] + " " + month.slice(0, 4);
 }
+
+
+const dayMs = 86_400_000;
+
+export function daysBetween(start, end) {
+  return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / dayMs;
+}
+
+export function addDays(date, days) {
+  return new Date(Date.parse(date + "T00:00:00Z") + days * dayMs).toISOString().slice(0, 10);
+}
+
+export const formatLocalDate = date => Number(date.slice(8)) + " " + formatMonth(date.slice(0, 7));

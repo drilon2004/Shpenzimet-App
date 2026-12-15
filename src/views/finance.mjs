@@ -2,15 +2,21 @@ import { accountHistory, project } from "../services/ledger.mjs";
 import { badge, button, dialog, el, empty } from "../ui/components.mjs";
 import { finance as f, kindLabels, quickLabels, types } from "../ui/finance-copy.mjs";
 import { copy } from "../ui/strings.mjs";
-import { formatMonth, todayLocal } from "../utils/dates.mjs";
+import { formatLocalDate as localDate, formatMonth, todayLocal } from "../utils/dates.mjs";
 import { formatCents as euros } from "../utils/money.mjs";
 import { accountEditor, transactionEditor } from "./finance-forms.mjs";
 
 import { p } from "../ui/planning-copy.mjs";
 import { planningOverview, quickDebt, quickSavings } from "./planning.mjs";
 
+import { transactionSearch } from "./transaction-search.mjs";
+import { transactionKinds } from "../services/transaction-query.mjs";
+
+const typeNames = { ...kindLabels, allocation: p.allocation, release: p.release,
+  origination: "Borxh i regjistruar", repayment: p.repayment };
+const filterKinds = Object.fromEntries(transactionKinds.map(kind => [kind, typeNames[kind]]));
+
 const link = (route, label) => el("a", { class: "button secondary", href: "#/" + route }, label);
-const localDate = date => Number(date.slice(8)) + " " + formatMonth(date.slice(0, 7));
 const transactionAmount = event => (event.kind === "income" ? "+" :
   event.kind === "expense" || event.negative ? "−" : "") + euros(event.amountCents);
 const accountName = (context, id) => context.data.accounts.get(id)?.name ?? "";
@@ -152,8 +158,15 @@ function summary(context) {
 export function financeScreen(route, options) {
   const context = { ...options, data: project(options.snapshot),
     categories: new Map(options.snapshot.categories.map(row => [row.id, row])) };
-  if (route === "transactions") return el("section", { class: "card" },
-    link("recurring", p.recurring), transactions(context, context.data.events));
+  if (route === "transactions") {
+    const describe = (context, event) => {
+      const row = transactionInfo(context, event);
+      return [row.title, row.details, event.note, context.categories.get(event.categoryId)?.name,
+        context.data.goals.get(event.goalId)?.name, context.data.debts.get(event.debtId)?.contact].join(" ");
+    };
+    return el("section", { class: "card transaction-search-card" },
+      transactionSearch(context, transactions, describe, filterKinds), link("recurring", p.recurring));
+  }
   if (route === "accounts") {
     const add = button(f.addAccount, "primary", "plus");
     add.addEventListener("click", () => context.open(accountEditor(context), add));
@@ -162,10 +175,6 @@ export function financeScreen(route, options) {
       archived ? el("details", { class: "archived-accounts" }, el("summary", {}, f.archived), archived) : null));
   }
   const controls = periodControl(context);
-  if (route === "reports") return el("div", { class: "dashboard" }, controls, summary(context),
-    el("section", { class: "card" }, transactions(context,
-      context.data.events.filter(row => row.date.startsWith(context.month) &&
-        ["income", "expense"].includes(row.kind)))));
   const active = context.snapshot.accounts.some(row => !row.archived);
   return el("div", { class: "dashboard" }, controls,
     el("div", { class: "overview" }, el("section", { class: "balance" }, badge("brand"),

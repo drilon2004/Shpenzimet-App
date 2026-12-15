@@ -1,7 +1,7 @@
 /* Increment the release when changing any precached asset. */
 const scope = new URL(self.registration.scope);
 const prefix = "financat:" + scope.pathname + ":";
-const cacheName = prefix + "3";
+const cacheName = prefix + "4";
 const files = [
   "index.html", "offline.html", "manifest.json",
   "assets/icons/mark.svg", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
@@ -10,7 +10,9 @@ const files = [
   "src/services/vault.mjs", "src/state/store.mjs", "src/ui/components.mjs", "src/ui/strings.mjs",
   "src/models/categories.mjs", "src/services/ledger.mjs", "src/ui/finance-copy.mjs",
   "src/services/financial-plans.mjs", "src/services/recurrence.mjs", "src/ui/planning-copy.mjs",
-  "src/views/planning.mjs", "src/views/planning-forms.mjs", "src/views/finance.mjs", "src/views/finance-forms.mjs", "src/utils/dates.mjs", "src/utils/errors.mjs", "src/utils/money.mjs", "src/views/screens.mjs"
+  "src/views/planning.mjs", "src/views/planning-forms.mjs", "src/views/finance.mjs", "src/views/finance-forms.mjs", "src/utils/dates.mjs", "src/utils/errors.mjs", "src/utils/money.mjs", "src/views/screens.mjs",
+  "src/services/reporting.mjs", "src/services/transaction-query.mjs", "src/ui/report-copy.mjs",
+  "src/views/reports.mjs", "src/views/report-charts.mjs", "src/views/transaction-search.mjs"
 ];
 const url = path => new URL(path, scope).href;
 const allowlist = new Set(files.map(url));

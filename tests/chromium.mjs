@@ -236,7 +236,7 @@ try {
 
   console.log(await evaluate("import('./tests/browser-checks.mjs').then(module => module.verifyIndexedDB())"));
   await waitFor(() => evaluate("Boolean(navigator.serviceWorker.controller)"), "service worker control");
-  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 29)"));
+  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 35)"));
   await send("Network.enable");
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send("Page.reload");
@@ -362,6 +362,89 @@ try {
     await go(key, label);
     await screenshot("phase3-" + key + "-mobile-light");
   }
+  await go("reports", "Pasqyra");
+  assert(await evaluate("document.querySelector('.report-summary').textContent.includes('44,50')"));
+  await evaluate("document.querySelector(\x27.chart-key\x27).focus()");
+  assert(await evaluate("document.activeElement.classList.contains('chart-key')"));
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: " ", code: "Space",
+    windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space",
+    windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 });
+  await waitFor(() => evaluate("document.querySelector('.chart-key').getAttribute('aria-pressed') === 'true'"), "chart selection");
+  await click(".chart-data summary");
+  assert(await selector(".chart-data[open] table"));
+  await screenshot("phase4-reports-mobile-light");
+  async function period(value) {
+    await chosen("Periudha e raportit", value);
+  }
+  await period("previous");
+  assert(await evaluate("document.querySelector('.report-content').textContent.includes('Nuk ka shpenzime')"));
+  await period("quarter");
+  await period("year");
+  await period("custom");
+  await evaluate("document.querySelector('.custom-period').requestSubmit()");
+  assert(await selector(".report-content"));
+  await viewport(320, 720, true);
+  assert.equal(await evaluate("document.documentElement.scrollWidth"), 320,
+    "Reports fit a 320px screen: " + JSON.stringify(await evaluate(
+      "[...document.querySelectorAll('main *')].filter(e => e.getBoundingClientRect().right > 320 && !e.closest('.chart-table-wrap')).slice(0,12).map(e => [e.tagName, e.className, e.getBoundingClientRect().right])")));
+  await viewport(1200, 900, false);
+  await go("settings", "Cilësimet");
+  await chosen("Tema", "dark");
+  await waitFor(() => evaluate("document.documentElement.dataset.theme === 'dark'"), "dark report theme");
+  await go("reports", "Pasqyra");
+  await waitFor(() => evaluate("!document.querySelector(\x27#toast\x27).textContent"), "theme feedback clears");
+  await screenshot("phase4-reports-desktop-dark");
+
+  await viewport(390, 844, true);
+  await go("transactions", "Transaksionet");
+  const query = value => evaluate("(() => { const input = document.querySelector('[type=search]'); input.value = " +
+    JSON.stringify(value) + "; input.dispatchEvent(new Event('input',{bubbles:true})); })()");
+  await query("USHQIME");
+  assert(await evaluate("document.querySelector('.query-status').textContent === '1 rezultat'"));
+  await query("22.50");
+  assert(await evaluate("document.querySelector('.query-status').textContent === '1 rezultat'"));
+  await query("");
+  await pageButton("Filtro transaksionet");
+  await openDialog();
+  await chooseText("Lloji", "Shpenzim");
+  await chooseText("Kategoria", "Ushqime");
+  await chooseText("Llogaria", "Arka provë");
+  const testDay = await evaluate("new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)");
+  await fill({ start: testDay, end: testDay, min: "20", max: "25" });
+  await press("Zbato filtrat");
+  await closed();
+  assert(await evaluate("document.querySelector('.query-status').textContent === '1 rezultat' && document.querySelector('.query-totals').textContent.includes('22,50')"));
+  await screenshot("phase4-search-mobile-dark");
+  await send("Page.reload");
+  await title("Hap kasafortën");
+  await submit(false);
+  await title("Transaksionet");
+  assert(await evaluate("document.querySelector('.filter-chips').children.length === 7"));
+  await pageButton("Pastro filtrat");
+  await waitFor(() => evaluate("!document.querySelector('.filter-chips')"), "filter reset");
+
+  await click(".topbar button");
+  await title("Hap kasafortën");
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await evaluate("import('./tests/report-scale.mjs').then(module => module.seedReportScale(" + JSON.stringify(phrase) + "))");
+  const beforeUnlock = performance.now();
+  await submit(false);
+  await title("Transaksionet");
+  const unlockedMs = performance.now() - beforeUnlock;
+  assert.equal(await evaluate("document.querySelectorAll('.query-results .transaction-row').length"), 40);
+  const queryMs = await evaluate("(() => { const input = document.querySelector('[type=search]'); input.value = 'matje'; const start = performance.now(); input.dispatchEvent(new Event('input',{bubbles:true})); return performance.now() - start; })()");
+  assert(await evaluate("document.querySelector('.query-status').textContent.startsWith('10000 rezultate')"));
+  await click(".query-results .period-control button:last-child");
+  assert(await evaluate("document.querySelector('.query-status').textContent.includes('Faqja 2 nga 250')"));
+  const startReport = performance.now();
+  await go("reports", "Pasqyra");
+  assert(await selector(".flow-graph"));
+  assert.equal(await evaluate("document.querySelectorAll('.chart-tick').length <= 12"), true);
+  const reportMs = performance.now() - startReport;
+  console.log("PASS: 10,000 added transactions, page size 40, pagination, offline preserved filters, report periods, chart keyboard controls and summaries.");
+  console.log("10,000-entry Chromium measurements (ms): unlock + list " + Math.round(unlockedMs) +
+    ", first text query " + Math.round(queryMs) + ", report route " + Math.round(reportMs));
   assert.deepEqual(browserErrors, []);
   console.log("PASS: offline savings and withdrawals, borrowed and lent principal, repayments, custom category archive and restore, budget copying, recurrence and reload without duplicate posting");
   console.log("PASS: account creation, linked card, income, expense, fee transfer, edit, delete, undo and offline financial persistence");

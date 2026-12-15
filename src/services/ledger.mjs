@@ -18,6 +18,12 @@ export const available = (accounts, id, previous) => {
 };
 export const accountMap = snapshot => new Map(snapshot.accounts.map(account => [account.id, account]));
 
+export function addFlow(totals, event, add = addCents) {
+  if (event.kind !== "income" && event.kind !== "expense") return null;
+  totals[event.kind] = add(totals[event.kind], event.amountCents);
+  return event.kind;
+}
+
 export function project(snapshot, today = todayLocal()) {
   const accounts = accountMap(snapshot);
   const balances = new Map(snapshot.accounts.map(account => [account.id, 0]));
@@ -87,7 +93,7 @@ export function project(snapshot, today = todayLocal()) {
     } else if (event.kind === "income" || event.kind === "expense") {
       const month = event.date.slice(0, 7);
       const totals = periods.get(month) ?? { income: 0, expense: 0, categories: new Map() };
-      totals[event.kind] = addCents(totals[event.kind], cents);
+      addFlow(totals, event);
       if (event.kind === "expense") totals.categories.set(event.categoryId,
         addCents(totals.categories.get(event.categoryId) ?? 0, cents));
       totals.net = addCents(totals.income, -totals.expense);
