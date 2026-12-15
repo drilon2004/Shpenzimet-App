@@ -2,7 +2,7 @@ import { button, el, empty } from "../ui/components.mjs";
 import { finance as f } from "../ui/finance-copy.mjs";
 import { reportCopy as r } from "../ui/report-copy.mjs";
 import { formatCents as euros } from "../utils/money.mjs";
-import { daysBetween, formatLocalDate } from "../utils/dates.mjs";
+import { daysBetween } from "../utils/dates.mjs";
 
 const ns = "http://www.w3.org/2000/svg";
 function svg(tag, attrs) {
@@ -75,7 +75,7 @@ export function expenseDonut(categories, total) {
     dataTable([f.category, f.expense, r.share], categories.map(item => [item.name, euros(item.cents), percent(item.cents, total)])));
 }
 
-export function flowBars(buckets, totals) {
+export function flowBars(buckets, totals, dateLabel) {
   const maximum = buckets.reduce((high, bucket) => {
     const largest = bucket.income > bucket.expense ? bucket.income : bucket.expense;
     return high > largest ? high : largest;
@@ -103,7 +103,7 @@ export function flowBars(buckets, totals) {
   }
   const key = (name, text) => el("span", {}, el("i", { class: "chart-dot flow-" + name, "aria-hidden": "true" }), text);
   const rows = buckets.map(bucket => [
-    r.group(formatLocalDate(bucket.start), formatLocalDate(bucket.end)),
+    r.group(dateLabel(bucket.start), dateLabel(bucket.end)),
     euros(bucket.income), euros(bucket.expense)
   ]);
   return el("section", { class: "card chart-card" }, heading,

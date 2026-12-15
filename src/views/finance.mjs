@@ -2,7 +2,7 @@ import { accountHistory, project } from "../services/ledger.mjs";
 import { badge, button, dialog, el, empty } from "../ui/components.mjs";
 import { finance as f, kindLabels, quickLabels, types } from "../ui/finance-copy.mjs";
 import { copy } from "../ui/strings.mjs";
-import { formatLocalDate as localDate, formatMonth, todayLocal } from "../utils/dates.mjs";
+import { cyclePeriod, formatLocalDate, formatMonth, reportingMonth, todayLocal } from "../utils/dates.mjs";
 import { formatCents as euros } from "../utils/money.mjs";
 import { accountEditor, transactionEditor } from "./finance-forms.mjs";
 
@@ -10,6 +10,7 @@ import { p } from "../ui/planning-copy.mjs";
 import { planningOverview, quickDebt, quickSavings } from "./planning.mjs";
 
 import { transactionSearch } from "./transaction-search.mjs";
+import { cycleTotals } from "../services/reporting.mjs";
 import { transactionKinds } from "../services/transaction-query.mjs";
 
 const typeNames = { ...kindLabels, allocation: p.allocation, release: p.release,
@@ -38,11 +39,19 @@ function transactionInfo(context, event) {
   };
 }
 
+const localDate = (context, date) => formatLocalDate(date, context.snapshot.settings.dateFormat);
+
+export function describeTransaction(context, event) {
+  const row = transactionInfo(context, event);
+  return [row.title, row.details, event.note, context.categories.get(event.categoryId)?.name,
+    context.data.goals.get(event.goalId)?.name, context.data.debts.get(event.debtId)?.contact].join(" ");
+}
+
 function transactionDetail(context, event) {
   const info = transactionInfo(context, event);
   const content = el("div", { class: "finance-detail" }, badge(info.icon, info.color),
     el("h3", {}, info.title), el("strong", { class: "detail-amount " + event.kind }, transactionAmount(event)),
-    el("p", { class: "muted" }, info.details + " · " + localDate(event.date)));
+    el("p", { class: "muted" }, info.details + " · " + localDate(context, event.date)));
   if (event.note) content.append(el("p", { class: "detail-note" }, event.note));
   const fee = context.data.events.find(row => row.relatedEventId === event.id);
   if (fee) content.append(el("p", {}, f.feeTitle + " · " + euros(fee.amountCents)));
@@ -79,7 +88,7 @@ function transactions(context, events) {
     if (day !== event.date) {
       day = event.date;
       list = el("ul", { class: "transaction-list" });
-      wrap.append(el("section", {}, el("h3", { class: "date-label" }, localDate(day)), list));
+      wrap.append(el("section", {}, el("h3", { class: "date-label" }, localDate(context, day)), list));
     }
     const info = transactionInfo(context, event);
     const row = el("button", { class: "transaction-row", type: "button" },
@@ -140,14 +149,18 @@ export function periodControl(context) {
   previous.setAttribute("aria-label", f.previous);
   next.setAttribute("aria-label", f.next);
   previous.disabled = context.month === "0001-01";
-  next.disabled = context.allowFuture ? context.month === "9999-12" : context.month >= todayLocal().slice(0, 7);
+  next.disabled = context.allowFuture ? context.month === "9999-12" :
+    context.month >= (context.reportingMonth ?? todayLocal().slice(0, 7));
   previous.addEventListener("click", () => context.stepMonth(-1));
   next.addEventListener("click", () => context.stepMonth(1));
-  return el("div", { class: "period-control" }, previous, el("strong", {}, formatMonth(context.month)), next);
+  const label = context.cycleRange ? localDate(context, context.cycleRange.start) + " – " +
+    localDate(context, context.cycleRange.end) : formatMonth(context.month);
+  return el("div", { class: "period-control" }, previous, el("strong", {}, label), next);
 }
 
 function summary(context) {
-  const totals = context.data.periods.get(context.month) ?? { income: 0, expense: 0, net: 0 };
+  const totals = context.cycleRange ? cycleTotals(context.data.events, context.cycleRange) :
+    context.data.periods.get(context.month) ?? { income: 0, expense: 0, net: 0 };
   const tile = (kind, label) => el("article", { class: "figure " + kind }, badge(kind),
     el("div", {}, el("h2", {}, label), el("strong", {}, euros(totals[kind]))));
   return el("div", { class: "period-summary" }, el("div", { class: "figures" },
@@ -159,13 +172,8 @@ export function financeScreen(route, options) {
   const context = { ...options, data: project(options.snapshot),
     categories: new Map(options.snapshot.categories.map(row => [row.id, row])) };
   if (route === "transactions") {
-    const describe = (context, event) => {
-      const row = transactionInfo(context, event);
-      return [row.title, row.details, event.note, context.categories.get(event.categoryId)?.name,
-        context.data.goals.get(event.goalId)?.name, context.data.debts.get(event.debtId)?.contact].join(" ");
-    };
     return el("section", { class: "card transaction-search-card" },
-      transactionSearch(context, transactions, describe, filterKinds), link("recurring", p.recurring));
+      transactionSearch(context, transactions, describeTransaction, filterKinds), link("recurring", p.recurring));
   }
   if (route === "accounts") {
     const add = button(f.addAccount, "primary", "plus");
@@ -174,6 +182,10 @@ export function financeScreen(route, options) {
     return el("div", { class: "dashboard" }, el("section", { class: "card" }, add, accountRows(context),
       archived ? el("details", { class: "archived-accounts" }, el("summary", {}, f.archived), archived) : null));
   }
+  const day = options.snapshot.settings.cycleDay ?? 1;
+  context.reportingMonth = reportingMonth(todayLocal(), day);
+  context.month = options.homeMonth ?? context.reportingMonth;
+  if (day !== 1) context.cycleRange = cyclePeriod(context.month, day);
   const controls = periodControl(context);
   const active = context.snapshot.accounts.some(row => !row.archived);
   return el("div", { class: "dashboard" }, controls,

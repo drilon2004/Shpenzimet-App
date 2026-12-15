@@ -25,7 +25,7 @@ export async function verifyPwa({ send, base, prefix, currentRelease, nextReleas
   const releaseCache = cacheKey + ":" + currentRelease;
   const nextCache = cacheKey + ":" + nextRelease;
   const oldKeys = await evaluate("caches.open(" + JSON.stringify(releaseCache) + ").then(cache=>cache.keys()).then(keys=>keys.map(k=>k.url))");
-  assert(oldKeys.every(key => key.startsWith(base) && !/[?]|tests\/|backup|financat$/.test(key)));
+  assert(oldKeys.every(key => key.startsWith(base) && !/[?]|tests\/|\\.financat$/.test(key)));
   assert(oldKeys.includes(base + "manifest.json") && oldKeys.includes(base + "offline.html"));
   const backup = base + "fictional.financat";
   await evaluate("new Promise(resolve => { const image = new Image(); image.onload = image.onerror = () => resolve(true); image.src = " + JSON.stringify(backup) + "; })");
@@ -69,7 +69,20 @@ export async function verifyPwa({ send, base, prefix, currentRelease, nextReleas
   await waitFor(() => evaluate("document.documentElement.dataset.theme === 'dark'"), "settings write completes");
   const { targetId: peer } = await send("Target.createTarget", { url: base, background: true });
   try {
-    await waitFor(async () => (await send("Target.getTargetInfo", { targetId: peer })).targetInfo.url === base, "peer window opens");
+    const { sessionId } = await send("Target.attachToTarget", { targetId: peer, flatten: true });
+    await waitFor(async () => {
+      const reply = await send("Runtime.evaluate", {
+        expression: "document.readyState === 'complete' && Boolean(navigator.serviceWorker.controller) && Boolean(document.querySelector('form'))",
+        returnByValue: true
+      }, sessionId);
+      return reply.result.value;
+    }, "peer window is controlled and initialized");
+    await send("Page.bringToFront");
+    if (await selector(".credential-form")) {
+      await submit(false);
+      await title("Cilësimet");
+    }
+    await waitFor(() => selector("#pwa-update .update-button:not(:disabled)"), "first window ready for update");
     await click(".update-button");
     await waitFor(() => evaluate("document.querySelector('#toast').textContent.includes('skedat e tjera')"), "update refused with another window");
   } finally {

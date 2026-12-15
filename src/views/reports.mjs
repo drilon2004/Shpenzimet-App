@@ -22,12 +22,12 @@ function stats(...items) {
     el("div", {}, el("dt", {}, label), el("dd", {}, euros(value)))));
 }
 
-function showReport(snapshot, ranges, today) {
+function showReport(snapshot, ranges, today, dateLabel) {
   const { closing, totals, before, buckets, expensesByCategory, contributed, withdrawn, average } =
     buildReport(snapshot, ranges, today);
   const names = new Map(snapshot.categories.map(category => [category.id, category.name]));
   const categories = expensesByCategory.map(([id, cents]) => ({ name: names.get(id) ?? r.uncategorized, cents }));
-  const rangeLabel = range => r.group(formatLocalDate(range.start), formatLocalDate(range.end));
+  const rangeLabel = range => r.group(dateLabel(range.start), dateLabel(range.end));
   const tile = (label, value, tone) => el("article", { class: "figure " + tone }, badge(tone),
     el("div", {}, el("h2", {}, label), el("strong", {}, euros(value))));
   const summary = el("div", { class: "report-summary" }, tile(f.income, totals.income, "income"),
@@ -57,7 +57,7 @@ function showReport(snapshot, ranges, today) {
     empty("budgets", r.noExpenses);
 
   return el("div", { class: "dashboard report-content" }, el("p", { class: "report-range" }, rangeLabel(ranges.current)), summary,
-    el("div", { class: "report-charts" }, expenseDonut(categories, totals.expense), flowBars(buckets, totals)),
+    el("div", { class: "report-charts" }, expenseDonut(categories, totals.expense), flowBars(buckets, totals, dateLabel)),
     el("section", { class: "card chart-card" }, el("h2", {}, r.compare),
       rows ? el("div", {}, el("p", { class: "muted" }, rangeLabel(ranges.previous)), comparisonTable(rows)) :
         el("p", { class: "muted" }, r.noComparison)),
@@ -70,6 +70,8 @@ function showReport(snapshot, ranges, today) {
 
 export function reportsScreen(context) {
   const today = todayLocal();
+  const dateLabel = date => formatLocalDate(date, context.snapshot.settings.dateFormat);
+  const cycleDay = context.snapshot.settings.cycleDay ?? 1;
   const preference = context.reportPreference;
   const option = select(modes, preference.mode);
   const start = el("input", { type: "date", max: today, value: preference.start ?? today.slice(0, 7) + "-01" });
@@ -82,11 +84,11 @@ export function reportsScreen(context) {
   const body = el("div");
   function update(next, save) {
     try {
-      const periods = reportPeriods(next.mode, today, next);
-      body.replaceChildren(showReport(context.snapshot, periods, today));
+      const periods = reportPeriods(next.mode, today, next, cycleDay);
+      body.replaceChildren(showReport(context.snapshot, periods, today, dateLabel));
       if (save) {
         context.setReportPreference(next);
-        status.textContent = r.group(formatLocalDate(periods.current.start), formatLocalDate(periods.current.end));
+        status.textContent = r.group(dateLabel(periods.current.start), dateLabel(periods.current.end));
       }
       error.textContent = "";
     } catch (failure) {

@@ -1,5 +1,5 @@
 /* Increment the release when changing any precached asset. */
-const release = "5";
+const release = "6";
 const scope = new URL(self.registration.scope);
 const prefix = "financat:" + scope.pathname + ":";
 const cacheName = prefix + release;
@@ -14,7 +14,9 @@ const files = [
   "src/views/planning.mjs", "src/views/planning-forms.mjs", "src/views/finance.mjs", "src/views/finance-forms.mjs", "src/utils/dates.mjs", "src/utils/errors.mjs", "src/utils/money.mjs", "src/views/screens.mjs",
   "src/services/reporting.mjs", "src/services/transaction-query.mjs", "src/ui/report-copy.mjs",
   "src/views/reports.mjs", "src/views/report-charts.mjs", "src/views/transaction-search.mjs",
-  "src/services/pwa.mjs", "src/ui/pwa-panel.mjs"
+  "src/services/pwa.mjs", "src/ui/pwa-panel.mjs",
+  "src/crypto/backup.mjs", "src/services/backup-validation.mjs", "src/services/csv-export.mjs",
+  "src/ui/privacy-copy.mjs", "src/views/privacy.mjs"
 ];
 const url = path => new URL(path, scope).href;
 const allowlist = new Set(files.map(url));

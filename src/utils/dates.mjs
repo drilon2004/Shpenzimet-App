@@ -43,4 +43,35 @@ export function addDays(date, days) {
   return new Date(Date.parse(date + "T00:00:00Z") + days * dayMs).toISOString().slice(0, 10);
 }
 
-export const formatLocalDate = date => Number(date.slice(8)) + " " + formatMonth(date.slice(0, 7));
+export function formatLocalDate(date, format = "long") {
+  if (format === "iso") return date;
+  if (format === "short") return date.split("-").reverse().join("/");
+  return Number(date.slice(8)) + " " + formatMonth(date.slice(0, 7));
+}
+
+export function offsetMonth(month, offset) {
+  const date = new Date(month + "-01T00:00:00Z");
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return null;
+  return date.toISOString().slice(0, 7);
+}
+
+function cycleStart(month, day) {
+  const end = monthPeriod(month).end;
+  return month + "-" + String(Math.min(day, Number(end.slice(8)))).padStart(2, "0");
+}
+
+export function reportingMonth(date, day = 1) {
+  const month = date.slice(0, 7);
+  return date < cycleStart(month, day) ? offsetMonth(month, -1) ?? month : month;
+}
+
+export function cyclePeriod(month, day = 1) {
+  const next = offsetMonth(month, 1);
+  return { start: cycleStart(month, day), end: next ? addDays(cycleStart(next, day), -1) : "9999-12-31" };
+}
+
+export function backupDue(settings, today = todayLocal()) {
+  const latest = settings.lastBackupDate ?? settings.backupReminderSince;
+  return Boolean(latest && daysBetween(latest, today) >= 30);
+}

@@ -56,8 +56,8 @@ export function transactionSearch(context, renderRows, describe, labels) {
   reset.addEventListener("click", () => save({}, reset));
   const titles = { kind: labels[filters.kind], categoryId: context.categories.get(filters.categoryId)?.name,
     accountId: context.data.accounts.get(filters.accountId)?.name,
-    start: filters.start && t.start + " " + formatLocalDate(filters.start),
-    end: filters.end && t.end + " " + formatLocalDate(filters.end),
+    start: filters.start && t.start + " " + formatLocalDate(filters.start, context.snapshot.settings.dateFormat),
+    end: filters.end && t.end + " " + formatLocalDate(filters.end, context.snapshot.settings.dateFormat),
     min: filters.min !== undefined && "≥ " + formatCents(filters.min),
     max: filters.max !== undefined && "≤ " + formatCents(filters.max) };
   const chips = selected.map(key => {

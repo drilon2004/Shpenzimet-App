@@ -2,7 +2,7 @@
 
 Financat e mia is an Android-first progressive web app for personal and household finance. The interface is in Albanian and uses EUR. The static application uses HTML, CSS, JavaScript ES modules, IndexedDB, Web Crypto, and a service worker. It has no runtime dependencies.
 
-## Phase 5
+## Phase 6
 
 Create cash and bank accounts, or link a debit card to an existing bank account. A linked card has the bank account's balance and keeps its own activity history. Its balance is counted once in the overall total. Transfers between a bank account and one of its linked cards are rejected because both represent the same funds. A linked card has no opening balance of its own. Set an opening balance when creating a cash or bank account.
 
@@ -15,6 +15,8 @@ Recurring income and expense rules run after unlock and after creating or resumi
 The Reports tab shows cash and debt positions as of the selected end date. Income, expenses, and savings movements cover the selected interval. This Month and This Year are through today. Last Three Months includes the current partial month and the two preceding months. Previous Month uses the full month. Custom intervals include both endpoints and compare with the same number of immediately preceding days. Partial calendar comparisons align by day and clamp to the end of shorter months.
 
 Transaction search is local and ignores case and accents. Search by text or enter an exact amount in euros. Applied filters are encrypted in the vault and persist after a restart. Search text stays in the unlocked session and clears on lock. Filtered income, expenses, and net cover every matching row. The visible list shows 40 rows per page.
+
+Settings include the theme, idle lock, date display, monthly reporting cycle and vault credential. The reporting cycle can start on days 1–31 and clamps to the last day of a shorter month. Home and the monthly and three-month reports use that cycle. Annual and custom report periods and calendar-month budgets keep their existing boundaries.
 
 The installable app is free and runs locally. It has no subscriptions, ads, paid services, backend, or external runtime dependencies. Android installation and offline readiness are explained during setup and in Settings. Settings also offers a persistent-storage request and reports the browser’s decision.
 
@@ -31,7 +33,7 @@ Open `http://127.0.0.1:8080/`. To simulate a GitHub Pages repository path, run `
 ## Test
 
 ```sh
-node --test tests/domain.test.mjs tests/ledger.test.mjs tests/planning.test.mjs tests/reporting.test.mjs
+node --test tests/domain.test.mjs tests/ledger.test.mjs tests/planning.test.mjs tests/reporting.test.mjs tests/privacy.test.mjs
 node tests/chromium.mjs "<path-to-installed-Chromium>"
 node tests/chromium.mjs "<path-to-installed-Chromium>" /
 ```
@@ -61,13 +63,28 @@ For manual review on Android, open an authorized HTTPS test origin and complete 
 2. Use Tab and Enter to select an expense category in the donut legend. Open both chart data tables and verify that their values match the summary and chart. Repeat in light and dark mode and at a narrow viewport.
 3. In Transaksionet, search for a note, category, account or amount. Combine type, category, account, date and amount filters. Verify the result count, aggregate totals and page controls. Lock and reopen, then confirm filters persist and reset clears them.
 
+### Manual Phase 6 checks
+
+1. Set a date format and monthly cycle in Settings, then check Home and Reports. Change the vault password or PIN, lock, and verify that the old credential fails and the replacement unlocks the same data.
+2. Prepare and download an encrypted JSON backup with its own password. Add a fictional account afterward. Verify that a wrong backup password and cancelling the verified replacement leave the new account intact. Restore with the correct password and a new local credential, then check that the balances match the backup.
+3. Open Settings in airplane mode and export CSV with a date range or the current transaction filters. In Excel, choose **Data → From Text/CSV**, UTF-8 and a semicolon if automatic import uses another separator. CSV is plaintext and is not a restore format. [Microsoft CSV import guidance](https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files)
+4. On a disposable test vault, confirm the reset and restore the backup from first-launch setup. Check the 30-day in-app reminder on a test vault whose last backup is at least 30 local calendar days old.
+
+## Backup and export format
+
+The JSON backup contains an authenticated, versioned ciphertext envelope. It uses the vault's PBKDF2-SHA256 and AES-256-GCM primitives with fresh salt and IV, a separate authenticated backup purpose and a separate user-selected password. Imports are bounded at 32 MiB. Restore previews the counts, validates the structure, references and financial invariants, and replaces the complete snapshot only after confirmation. Restoring an existing vault starts from unlocked Settings. An empty installation can restore during setup. A restore uses a fresh local vault ID and a newly selected password or PIN.
+
+The in-app reminder starts at vault setup or the first unlock of an older vault, and becomes due 30 local calendar days after that date or the last backup download request. A browser cannot verify that the download was retained. It checks the reminder while the app is open.
+
+CSV files use a UTF-8 BOM, quoted Albanian headings, semicolon delimiters, decimal commas and ISO dates. Amounts are generated from integer cents. Formula-like user text has a visible text prefix before quoting to avoid spreadsheet formula interpretation. The CSV contains posted entries in the chosen scope and excludes deleted rows. [Microsoft UTF-8 CSV guidance](https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel) · [OWASP CSV injection guidance](https://owasp.org/www-community/attacks/CSV_Injection)
+
 ## How storage works
 
 The current encrypted snapshot authenticates unlock and contains settings and prepared financial collections. A successful AES-GCM authentication and schema validation serve as the credential verifier. The repository holds one ciphertext record. Encrypted changes commit atomically after a vault-ID and revision check. The browser can see the credential mode, encryption metadata, ciphertext size, and the failed-attempt counter and deadline. These fields are technical only. IndexedDB schema version 2 adds the attempt-state store while preserving the v1 vault store.
 
 A 12-character minimum applies to new passphrases, and a long, multiword passphrase is recommended. PBKDF2-HMAC-SHA256 uses 600,000 iterations and a fresh 128-bit salt per vault. AES-256-GCM uses a fresh random 96-bit IV and a 128-bit authentication tag per write. Associated data binds the local record purpose, ID, format version, vault ID, revision, credential mode and KDF parameters. The key is non-extractable and is held for the unlocked session. Browser memory is managed by the runtime, so releasing application references cannot guarantee physical erasure.
 
-After five unsuccessful attempts, the application starts a five-second delay, doubling it on further failures up to five minutes. This protects the app's interactive unlock screen. Copies of the encrypted vault can be tested offline, and a short PIN has limited resistance to that attack. The protection also depends on the device, browser, served code and operating system. Web storage can be cleared or evicted, and different origins use different storage. Phase 5 has no backup or credential recovery. Use fictional data during this phase. HTTPS and safe origin isolation are important for a public installation. GitHub Pages permits a meta CSP, while framing and worker-response policy require control of HTTP headers.
+After five unsuccessful attempts, the application starts a five-second delay, doubling it on further failures up to five minutes. This protects the app's interactive unlock screen. Copies of the encrypted vault can be tested offline, and a short PIN has limited resistance to that attack. The protection also depends on the device, browser, served code and operating system. Web storage can be cleared or evicted, and different origins use different storage. An encrypted backup can restore the saved snapshot when its own password is available. Forgotten vault credentials cannot be recovered. Use fictional data during this phase. HTTPS and safe origin isolation are important for a public installation. GitHub Pages permits a meta CSP, while framing and worker-response policy require control of HTTP headers.
 
 ## Offline releases
 
@@ -75,7 +92,7 @@ The worker precaches the complete app from an allowlist of static files. It sign
 
 Increment the release number in `sw.js` and keep its asset list current whenever a precached file changes. A waiting release activates when the last old client closes or through **Përditëso** from a single open app window. Close dialogs, finish or discard edited report dates, and wait for financial or settings writes to finish. The app keeps the encrypted vault through the reload. The first upgrade from the Phase 4 worker uses the standard close-all-windows flow because the old interface lacks the update handshake.
 
-Persistent browser storage reduces automatic eviction when granted. Users can still clear the site's data, and an origin change does not move data. Cache and IndexedDB names include the application and canonical path. Installations on different GitHub Pages project paths therefore use separate vault names, but apps on the same origin share the browser storage security boundary and quota. A custom domain, changed scheme, or different port has a different origin. A changed repository path uses a different local vault name even on the same origin. Backup export and restore remain in Phase 6. [MDN persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist)
+Persistent browser storage reduces automatic eviction when granted. Users can still clear the site's data, and an origin change does not move data. Cache and IndexedDB names include the application and canonical path. Installations on different GitHub Pages project paths therefore use separate vault names, but apps on the same origin share the browser storage security boundary and quota. A custom domain, changed scheme, or different port has a different origin. A changed repository path uses a different local vault name even on the same origin. Use an encrypted backup to move data to another installation. [MDN persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist)
 
 ## GitHub Pages compatibility
 

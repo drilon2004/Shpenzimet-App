@@ -5,6 +5,7 @@ screenshots/
 .env
 .env.*
 *.financat
+financat-e-mia-*.json
 *.csv
 *.log
 .DS_Store

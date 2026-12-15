@@ -12,13 +12,15 @@ import { p, planErrors } from "./ui/planning-copy.mjs";
 import { queryErrors } from "./ui/report-copy.mjs";
 import { createPwa } from "./services/pwa.mjs";
 import { pwaCopy, refreshPwa } from "./ui/pwa-panel.mjs";
-import { todayLocal } from "./utils/dates.mjs";
+import { privacy, privacyErrors } from "./ui/privacy-copy.mjs";
+import { offsetMonth, reportingMonth, todayLocal } from "./utils/dates.mjs";
 
 const scope = new URL("../", import.meta.url);
 const main = document.querySelector("main");
 const chrome = document.querySelector("#chrome");
 const navigation = document.querySelector("#navigation");
 const toast = document.querySelector("#toast");
+const picker = document.querySelector("#backup-file-picker");
 const updateRegion = document.querySelector("#pwa-update");
 const tabs = ["home", "transactions", "reports", "budgets", "settings"];
 const state = createStore({ phase: "loading", route: currentRoute(), revision: 0, month: todayLocal().slice(0, 7) });
@@ -32,6 +34,10 @@ let lastActivity;
 let epoch = 0;
 let query = "";
 let reportPreference = { mode: "month" };
+let backupFile;
+let pickerOpen = false;
+let restoreAfterUnlock = false;
+let fileListener;
 
 function currentRoute() {
   const route = location.hash.slice(2);
@@ -55,7 +61,7 @@ function messageFor(error) {
     const delay = errors.delay(error.details);
     return code === "failedDelay" ? errors.credentials + " " + delay : delay;
   }
-  return queryErrors[code] ?? planErrors[code] ?? financeErrors[code] ?? errors[code] ?? errors.unexpected;
+  return privacyErrors[code] ?? queryErrors[code] ?? planErrors[code] ?? financeErrors[code] ?? errors[code] ?? errors.unexpected;
 }
 
 function closeSheet() {
@@ -79,7 +85,8 @@ function updateNavigation(route) {
 let returnFocus;
 let sheetBackPending = false;
 function openSheet(node, trigger) {
-  if (state.get().phase !== "open") return;
+  const { phase, status } = state.get();
+  if (phase !== "open" && !(phase === "gate" && !status.exists)) return;
   if (sheetBackPending) {
     const ticket = epoch;
     window.addEventListener("popstate", () => {
@@ -115,15 +122,59 @@ function openSheet(node, trigger) {
 }
 
 function stepMonth(step) {
-  const [year, month] = state.get().month.split("-").map(Number);
-  const date = new Date(Date.UTC(2000, 0, 1));
-  date.setUTCFullYear(year, month - 1 + step, 1);
-  state.set({ month: date.toISOString().slice(0, 7) });
+  const view = state.get();
+  const key = view.route === "home" ? "homeMonth" : "month";
+  const current = view[key] ?? reportingMonth(todayLocal(), view.settings.cycleDay);
+  const shifted = offsetMonth(current, step);
+  if (!shifted) return;
+  state.set({ [key]: shifted });
   main.querySelector(step < 0 ? ".period-control button:first-child" : ".period-control button:last-child")?.focus();
 }
 
+function resumeRestore() {
+  if (!restoreAfterUnlock || !backupFile || document.hidden) return;
+  const trigger = main.querySelector("#restore-backup");
+  if (!trigger) return;
+  restoreAfterUnlock = false;
+  trigger.click();
+}
+
+function privacyContext() {
+  return {
+    open: openSheet, runPrivacy, messageFor,
+    discardRestore: token => vault.discardRestore(token),
+    selectedBackupFile: () => backupFile,
+    chooseBackupFile(listener) {
+      picker.value = "";
+      fileListener = listener;
+      pickerOpen = true;
+      picker.click();
+    },
+    clearBackupFile() {
+      if (!pickerOpen && !restoreAfterUnlock) {
+        backupFile = undefined;
+        picker.value = "";
+      }
+    }
+  };
+}
+
+picker.addEventListener("change", () => {
+  pickerOpen = false;
+  backupFile = picker.files[0];
+  const listener = fileListener;
+  fileListener = undefined;
+  if (listener) listener(backupFile);
+  else resumeRestore();
+});
+picker.addEventListener("cancel", () => {
+  pickerOpen = false;
+  restoreAfterUnlock = false;
+  fileListener = undefined;
+});
+
 function financeContext() {
-  return { snapshot: vault.snapshot(), open: openSheet, messageFor, run: runFinance, stepMonth, processRules,
+  return { ...privacyContext(), snapshot: vault.snapshot(), run: runFinance, stepMonth, processRules,
     query, setQuery: value => { query = value; }, reportPreference,
     setReportPreference: value => { reportPreference = value; } };
 }
@@ -193,6 +244,33 @@ async function runFinance(command, data) {
   }
 }
 
+async function runPrivacy(command, data) {
+  if (mutationPending || processingRules || settingsPending || applyingUpdate) throw new AppError("privacyBusy");
+  mutationPending = true;
+  const ticket = epoch;
+  try {
+    const result = await vault[command](data);
+    if (ticket !== epoch) throw new AppError("interrupted");
+    if (command === "restoreBackup" || command === "resetVault") {
+      channel?.postMessage("changed");
+      lock(false);
+      const current = epoch;
+      await refreshGate(current);
+      if (epoch === current) notify(command === "restoreBackup" ? privacy.restored : privacy.resetDone);
+    } else if (command === "changeCredential" || command === "markBackup") {
+      if (command === "markBackup") state.set({ settings: result, revision: state.get().revision + 1 });
+      channel?.postMessage("changed");
+      if (command === "changeCredential") notify(privacy.changed);
+    }
+    return result;
+  } catch (error) {
+    if (ticket === epoch && errorCode(error) === "conflict") lock();
+    throw error;
+  } finally {
+    mutationPending = false;
+  }
+}
+
 function buildShell() {
   const lockButton = button(copy.lock, "secondary", "lock");
   lockButton.addEventListener("click", lock);
@@ -214,7 +292,7 @@ function buildShell() {
 state.subscribe((next, previous) => {
   if (next.phase === previous.phase && next.route === previous.route &&
       next.status === previous.status && next.problem === previous.problem &&
-      next.revision === previous.revision && next.month === previous.month) {
+      next.revision === previous.revision && next.month === previous.month && next.homeMonth === previous.homeMonth) {
     if (next.settings) document.documentElement.dataset.theme = next.settings.theme;
     return;
   }
@@ -235,7 +313,7 @@ state.subscribe((next, previous) => {
     navigation.replaceChildren();
     clearTimeout(toastTimer);
     toast.textContent = "";
-    if (next.phase === "gate") main.replaceChildren(credentials(next.status, authenticate));
+    if (next.phase === "gate") main.replaceChildren(credentials(next.status, authenticate, privacyContext()));
     if (next.phase === "loading") main.replaceChildren(loading());
     if (next.phase === "error") {
       const retry = button(copy.reload, "secondary");
@@ -246,6 +324,7 @@ state.subscribe((next, previous) => {
   }
   refreshPwa(pwa, updateRegion, open);
   if (!refresh) main.querySelector("h1")?.focus();
+  resumeRestore();
 });
 
 async function refreshGate(ticket = epoch) {
@@ -260,12 +339,16 @@ async function refreshGate(ticket = epoch) {
 function lock(refresh = true) {
   epoch += 1;
   vault?.lock();
+  if (pickerOpen || restoreAfterUnlock) {
+    restoreAfterUnlock = true;
+    fileListener = undefined;
+  } else privacyContext().clearBackupFile();
   query = "";
   reportPreference = { mode: "month" };
   clearTimeout(idleTimer);
   returnFocus = undefined;
   lastActivity = undefined;
-  state.set({ phase: "loading", settings: undefined, status: undefined });
+  state.set({ phase: "loading", settings: undefined, status: undefined, homeMonth: undefined });
   if (refresh && vault) void refreshGate();
 }
 
@@ -302,7 +385,7 @@ async function update(patch) {
   try {
     const settings = await vault.updateSettings(patch);
     if (ticket !== epoch) return previous;
-    state.set({ settings });
+    state.set({ settings, homeMonth: patch.cycleDay === undefined ? state.get().homeMonth : undefined });
     channel?.postMessage("changed");
     notify(copy.saved);
     recordActivity();

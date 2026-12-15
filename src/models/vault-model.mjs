@@ -1,9 +1,10 @@
 import { AppError } from "../utils/errors.mjs";
-import { validDate } from "../utils/dates.mjs";
+import { todayLocal, validDate } from "../utils/dates.mjs";
 import { validCents } from "../utils/money.mjs";
 
 export const themes = ["system", "light", "dark"];
 export const idleOptions = [1, 5, 15, 30];
+export const dateFormats = ["long", "short", "iso"];
 
 export function validCredential(value, mode, setup = false) {
   if (typeof value !== "string" || value.length > 256) return false;
@@ -36,14 +37,18 @@ const entities = {
 };
 
 export function newSnapshot() {
-  return { version: 1, settings: { theme: "system", idleMinutes: 5 },
+  return { version: 1, settings: { theme: "system", idleMinutes: 5, dateFormat: "long", cycleDay: 1, backupReminderSince: todayLocal() },
     ...Object.fromEntries(Object.keys(entities).map(key => [key, []])) };
 }
 
 export function validateSnapshot(snapshot) {
   if (snapshot?.version !== 1) throw new AppError("payloadVersion");
   if (!themes.includes(snapshot.settings?.theme) ||
-      !idleOptions.includes(snapshot.settings?.idleMinutes)) throw new AppError("corrupt");
+      !idleOptions.includes(snapshot.settings?.idleMinutes) ||
+      !optional(snapshot.settings.dateFormat, value => dateFormats.includes(value)) ||
+      !optional(snapshot.settings.cycleDay, value => Number.isInteger(value) && value >= 1 && value <= 31) ||
+      !optional(snapshot.settings.lastBackupDate, validDate) ||
+      !optional(snapshot.settings.backupReminderSince, validDate)) throw new AppError("corrupt");
   const ids = {};
   for (const [collection, validate] of Object.entries(entities)) {
     const rows = snapshot[collection];
@@ -61,7 +66,7 @@ export function validateSnapshot(snapshot) {
     }
   }
   const refs = { accountId: "accounts", sourceAccountId: "accounts", destinationAccountId: "accounts",
-    categoryId: "categories", ruleId: "rules", goalId: "goals", debtId: "debts", ruleId: "rules",
+    categoryId: "categories", ruleId: "rules", goalId: "goals", debtId: "debts",
     originEventId: "events", relatedEventId: "events" };
   const linkedRows = [...snapshot.events, ...snapshot.debts, ...snapshot.budgets,
     ...snapshot.rules.map(rule => rule.template)];

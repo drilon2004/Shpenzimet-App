@@ -22,9 +22,15 @@ export function openRepository(name, { onBlocked = () => {}, onVersionChange = (
         close: () => db.close(),
         read: () => run(db, "readonly", () => undefined),
         create: record => run(db, "readwrite", (_state, vault) => vault.add(record)),
-        replace: (expected, next) => run(db, "readwrite", (state, vault) => {
+        replace: (expected, next, resetAttempts = false) => run(db, "readwrite", (state, vault, attempts) => {
           requireCurrent(state, expected);
           vault.put(next);
+          if (resetAttempts) attempts.delete(id);
+        }),
+        reset: expected => run(db, "readwrite", (state, vault, attempts) => {
+          requireCurrent(state, expected);
+          vault.delete(id);
+          attempts.delete(id);
         }),
         verify: (expected, success, now) => run(db, "readwrite", (state, _vault, attempts) => {
           requireCurrent(state, expected);

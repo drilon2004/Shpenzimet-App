@@ -1,46 +1,46 @@
 import { addFlow, project } from "./ledger.mjs";
-import { addDays, daysBetween, monthPeriod, todayLocal, validDate } from "../utils/dates.mjs";
+import { addDays, cyclePeriod, daysBetween, monthPeriod, offsetMonth, reportingMonth, todayLocal, validDate } from "../utils/dates.mjs";
 import { AppError } from "../utils/errors.mjs";
 
 const earliest = "0001-01-01";
 const zero = () => ({ income: 0n, expense: 0n });
 const addWide = (total, cents) => total + BigInt(cents);
 
-function offsetMonth(month, offset) {
-  const date = new Date(month + "-01T00:00:00Z");
-  date.setUTCMonth(date.getUTCMonth() + offset);
-  if (date.getUTCFullYear() < 1) return null;
-  return date.toISOString().slice(0, 7);
-}
-
 function sameDay(month, day) {
   const end = monthPeriod(month).end;
   return month + "-" + (day < end.slice(8) ? day : end.slice(8));
 }
 
-export function reportPeriods(mode, today = todayLocal(), custom = {}) {
-  const month = today.slice(0, 7);
-  const year = month.slice(0, 4);
+export function reportPeriods(mode, today = todayLocal(), custom = {}, day = 1) {
+  const calendarMonth = today.slice(0, 7);
+  const month = reportingMonth(today, day);
+  const year = calendarMonth.slice(0, 4);
   let start;
   let end = today;
   let previous;
+  const cycle = selected => cyclePeriod(selected, day);
+  function elapsedMatch(selected, elapsed) {
+    const period = cycle(selected);
+    return addDays(period.start, Math.min(elapsed, daysBetween(period.start, period.end)));
+  }
   if (mode === "month" || mode === "previous") {
     const selected = mode === "month" ? month : offsetMonth(month, -1);
     if (!selected) return { current: { start: earliest, end: earliest }, previous: null };
-    ({ start, end } = monthPeriod(selected));
+    ({ start, end } = cycle(selected));
     if (mode === "month") end = today;
     const before = offsetMonth(selected, -1);
-    if (before) previous = { start: before + "-01",
-      end: mode === "month" ? sameDay(before, today.slice(8)) : monthPeriod(before).end };
+    if (before) previous = { start: cycle(before).start,
+      end: mode === "month" ? elapsedMatch(before, daysBetween(start, today)) : cycle(before).end };
   } else if (mode === "quarter") {
-    start = (offsetMonth(month, -2) ?? "0001-01") + "-01";
+    start = cycle(offsetMonth(month, -2) ?? "0001-01").start;
     const before = offsetMonth(month, -5);
-    if (before) previous = { start: before + "-01", end: sameDay(offsetMonth(month, -3), today.slice(8)) };
+    if (before) previous = { start: cycle(before).start,
+      end: elapsedMatch(offsetMonth(month, -3), daysBetween(cycle(month).start, today)) };
   } else if (mode === "year") {
     start = year + "-01-01";
     if (year !== "0001") {
       const before = String(Number(year) - 1).padStart(4, "0");
-      previous = { start: before + "-01-01", end: sameDay(before + month.slice(4), today.slice(8)) };
+      previous = { start: before + "-01-01", end: sameDay(before + calendarMonth.slice(4), today.slice(8)) };
     }
   } else if (mode === "custom") {
     ({ start, end } = custom);
@@ -108,4 +108,13 @@ export function comparison(current, previous) {
   const absolute = difference < 0n ? -difference : difference;
   const rounded = (absolute * 1000n + magnitude / 2n) / magnitude;
   return { difference, percent: difference < 0n ? -rounded : rounded };
+}
+
+
+export function cycleTotals(events, period) {
+  const totals = zero();
+  for (const row of events) {
+    if (row.date >= period.start && row.date <= period.end) addFlow(totals, row, addWide);
+  }
+  return { ...totals, net: totals.income - totals.expense };
 }

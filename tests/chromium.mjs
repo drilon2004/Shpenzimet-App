@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { createStaticServer } from "./serve.mjs";
+import { verifyPrivacy } from "./privacy-checks.mjs";
 import { verifyPwa } from "./pwa-checks.mjs";
 
 const binary = process.argv[2];
@@ -81,9 +82,9 @@ try {
       else complete.resolve(payload.result);
     }
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
     pending.set(++id, { resolve, reject });
-    socket.send(JSON.stringify({ id, method, params }));
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
   const evaluate = async expression => {
     const reply = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
@@ -267,7 +268,7 @@ try {
 
   console.log(await evaluate("import('./tests/browser-checks.mjs').then(module => module.verifyIndexedDB())"));
   await waitFor(() => evaluate("Boolean(navigator.serviceWorker.controller)"), "service worker control");
-  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 37)"));
+  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 42)"));
   await send("Network.enable");
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send("Page.reload");
@@ -479,6 +480,7 @@ try {
   await verifyPwa({ send, base, prefix, currentRelease, nextRelease, failedRelease,
     evaluate, go, waitFor, click, selector, screenshot, chosen, press, closed, title, submit, serveRelease: release => { servedRelease = release; },
     serveAvailable: available => { originAvailable = available; } });
+  await verifyPrivacy({ send, evaluate, go, waitFor, click, chosen, press, closed, title, submit, setInput, fill, phrase, assets });
   assert.deepEqual(browserErrors, []);
   console.log("PASS: offline savings and withdrawals, borrowed and lent principal, repayments, custom category archive and restore, budget copying, recurrence and reload without duplicate posting");
   console.log("PASS: account creation, linked card, income, expense, fee transfer, edit, delete, undo and offline financial persistence");

@@ -1,5 +1,5 @@
 import { formatCents as euros } from "../utils/money.mjs";
-import { formatMonth, todayLocal } from "../utils/dates.mjs";
+import { formatLocalDate, todayLocal } from "../utils/dates.mjs";
 import { budgetMetrics } from "../services/financial-plans.mjs";
 import { project } from "../services/ledger.mjs";
 import { isDue } from "../services/recurrence.mjs";
@@ -12,7 +12,7 @@ const countFormat = new Intl.NumberFormat("sq");
 const percent = (value, max) => BigInt(value) * 100n / BigInt(max);
 const ratioText = value => countFormat.format(value) + "%";
 const jump = (route, label) => el("a", { class: "button secondary", href: "#/" + route }, label);
-const dateText = date => Number(date.slice(8)) + " " + formatMonth(date.slice(0, 7));
+const dateText = (context, date) => formatLocalDate(date, context.snapshot.settings.dateFormat);
 
 function action(label, context, build, style = "secondary") {
   const node = button(label, style);
@@ -47,7 +47,7 @@ function history(events, context, labels) {
   return el("ul", { class: "transaction-list" }, ...events.map(event =>
     el("li", { class: "transaction-row plan-history" }, badge(labels[event.kind]?.[1] ?? "transactions"),
       el("span", {}, el("strong", {}, event.charge ? p[event.charge] : labels[event.kind]?.[0] ?? kindLabels[event.kind]),
-        el("small", {}, (context.data.accounts.get(event.accountId)?.name ?? "") + " · " + dateText(event.date))),
+        el("small", {}, (context.data.accounts.get(event.accountId)?.name ?? "") + " · " + dateText(context, event.date))),
       el("strong", { class: "row-amount" }, euros(event.amountCents)))));
 }
 
@@ -55,7 +55,7 @@ function goalDetails(context, goal) {
   const events = context.data.events.filter(row => row.goalId === goal.id);
   const body = el("div", { class: "finance-detail" }, el("dl", { class: "plan-stats" },
     stat(p.target, goal.targetCents), stat(p.saved, goal.saved), stat(p.remaining, Math.max(0, goal.targetCents - goal.saved))),
-    goal.targetDate ? el("p", {}, p.targetDate + " · " + dateText(goal.targetDate)) : null);
+    goal.targetDate ? el("p", {}, p.targetDate + " · " + dateText(context, goal.targetDate)) : null);
   if (!goal.archived) {
     body.append(el("div", { class: "plan-actions" },
       action(p.contribute, context, () => savingsEditor(context, goal, "allocation"), "primary"),
@@ -102,8 +102,8 @@ function debtDetails(context, debt) {
   const origin = context.snapshot.events.find(row => row.id === debt.originEventId);
   const body = el("div", { class: "finance-detail" }, el("dl", { class: "plan-stats" },
     stat(p.principal, debt.principal), stat(p.paid, debt.paid), stat(p.remaining, debt.remaining)),
-    el("p", {}, (context.data.accounts.get(origin.accountId)?.name ?? "") + " · " + dateText(origin.date)),
-    debt.dueDate ? el("p", {}, "Afati · " + dateText(debt.dueDate)) : null,
+    el("p", {}, (context.data.accounts.get(origin.accountId)?.name ?? "") + " · " + dateText(context, origin.date)),
+    debt.dueDate ? el("p", {}, "Afati · " + dateText(context, debt.dueDate)) : null,
     debt.note ? el("p", { class: "detail-note" }, debt.note) : null);
   if (!debt.archived) {
     body.append(el("div", { class: "plan-actions" },
@@ -125,7 +125,7 @@ function debtCard(context, debt) {
     el("div", { class: "split" }, el("h3", {}, debt.contact), el("span", { class: "plan-tag" }, status)),
     el("dl", { class: "plan-stats" }, stat(p.paid, debt.paid), stat(p.remaining, debt.remaining)),
     meter(debt.paid, Math.max(1, debt.principal), p.paid),
-    el("div", { class: "split" }, debt.dueDate ? el("small", {}, dateText(debt.dueDate)) : el("span"),
+    el("div", { class: "split" }, debt.dueDate ? el("small", {}, dateText(context, debt.dueDate)) : el("span"),
       action("Shiko borxhin", context, () => debtDetails(context, debt))));
 }
 
@@ -184,7 +184,7 @@ function recurring(context) {
     const status = !next ? p.complete : rule.active ? p.active : p.paused;
     return el("article", { class: "card rule-card" }, el("div", { class: "split" }, el("h2", {}, title),
       el("span", { class: "plan-tag" }, status)), el("strong", {}, euros(rule.template.amountCents)),
-      el("p", { class: "muted" }, p[rule.cadence] + (next ? " · " + p.next + " " + dateText(rule.nextDueDate) : "")),
+      el("p", { class: "muted" }, p[rule.cadence] + (next ? " · " + p.next + " " + dateText(context, rule.nextDueDate) : "")),
       el("p", { class: "muted" }, context.data.accounts.get(rule.template.accountId)?.name ?? ""),
       rule.archived ? null : el("div", { class: "plan-actions" },
         action(f.edit, context, () => ruleEditor(context, rule)),

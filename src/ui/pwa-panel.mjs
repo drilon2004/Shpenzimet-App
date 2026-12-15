@@ -7,7 +7,7 @@ export const pwaCopy = {
   installed: "Aplikacioni është instaluar.",
   manual: "Në Android, hap menynë ⋮ të shfletuesit dhe zgjidh «Instalo aplikacionin» ose «Shto në ekranin bazë».",
   offlineHelp: "Hape një herë me internet dhe prit derisa aplikacioni të jetë gati. Më pas mund të punosh pa lidhje.",
-  backups: "Kopjet rezervë të enkriptuara do të ofrohen në një fazë të ardhshme. Mbaje mend fjalëkalimin ose PIN-in.",
+  backups: "Te Cilësimet mund të krijosh kopje rezervë të enkriptuara. Ruaji veçmas nga fjalëkalimi i kopjes.",
   persistence: "Ruajtja në pajisje",
   persist: "Kërko ruajtje të qëndrueshme",
   storageChecking: "Po kontrollohet ruajtja në pajisje…",

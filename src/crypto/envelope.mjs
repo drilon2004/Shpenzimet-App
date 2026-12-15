@@ -25,8 +25,8 @@ export function validateEnvelope(record) {
       record.ciphertext.byteLength <= 16) throw new AppError("corrupt");
 }
 
-function parameters(record) {
-  const fields = ["local-vault", record.id, record.version, record.vaultId, record.revision,
+function parameters(record, purpose) {
+  const fields = [purpose, record.id, record.version, record.vaultId, record.revision,
     record.mode, record.kdf, record.iterations, [...record.salt]];
   return { name: "AES-GCM", iv: record.iv, tagLength: 128,
     additionalData: encoder.encode(JSON.stringify(fields)) };
@@ -45,23 +45,23 @@ export async function deriveKey(credential, record) {
   }
 }
 
-export async function seal(key, metadata, payload) {
+export async function seal(key, metadata, payload, purpose = "local-vault") {
   if (!validMetadata(metadata)) throw new AppError("corrupt");
   const record = { ...metadata, iv: crypto.getRandomValues(new Uint8Array(12)) };
   const bytes = encoder.encode(JSON.stringify(payload));
   try {
-    record.ciphertext = await crypto.subtle.encrypt(parameters(record), key, bytes);
+    record.ciphertext = await crypto.subtle.encrypt(parameters(record, purpose), key, bytes);
     return record;
   } finally {
     bytes.fill(0);
   }
 }
 
-export async function unseal(key, record) {
+export async function unseal(key, record, purpose = "local-vault") {
   validateEnvelope(record);
   let bytes;
   try {
-    bytes = new Uint8Array(await crypto.subtle.decrypt(parameters(record), key, record.ciphertext));
+    bytes = new Uint8Array(await crypto.subtle.decrypt(parameters(record, purpose), key, record.ciphertext));
   } catch (error) {
     if (error.name === "OperationError") throw new AppError("credentials");
     throw error;
