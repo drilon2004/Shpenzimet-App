@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { createStaticServer } from "./serve.mjs";
+import { verifyPwa } from "./pwa-checks.mjs";
 
 const binary = process.argv[2];
 if (!binary) throw new Error("Pass the path to an installed Chromium browser.");
@@ -14,7 +15,30 @@ const parent = await realpath(tmpdir());
 const profile = await realpath(await mkdtemp(join(parent, "financat-browser-")));
 assert.equal(dirname(profile), parent);
 assert.match(basename(profile), /^financat-browser-/);
-const server = createStaticServer(prefix);
+const script = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+const currentRelease = /^const release = "(\d+)";$/m.exec(script)[1];
+const nextRelease = String(Number(currentRelease) + 1);
+const failedRelease = String(Number(currentRelease) + 2);
+let servedRelease = currentRelease;
+let originAvailable = true;
+const server = createStaticServer(prefix, (path, response) => {
+  if (!originAvailable) {
+    response.writeHead(503).end();
+    return true;
+  }
+  if (path === "fictional.financat") {
+    response.writeHead(200, { "Content-Type": "application/octet-stream" }).end("fictional backup");
+    return true;
+  }
+  if (servedRelease === failedRelease && path === "src/views/reports.mjs") {
+    response.writeHead(503).end();
+    return true;
+  }
+  if (path !== "sw.js" || servedRelease === currentRelease) return false;
+  response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-cache" });
+  response.end(script.replace('const release = "' + currentRelease + '";', 'const release = "' + servedRelease + '";'));
+  return true;
+});
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const base = "http://127.0.0.1:" + server.address().port + prefix;
@@ -116,6 +140,13 @@ try {
   await title("Mbroji financat e tua").catch(async error => {
     throw new Error(error.message + " / " + await evaluate("document.body.innerText") + " / " + JSON.stringify(browserErrors));
   });
+  await click(".pwa-guide summary");
+  assert(await evaluate("document.querySelector('.pwa-guide').textContent.includes('kopjet rezervë') && document.querySelector('.pwa-guide').textContent.includes('Në Android')"));
+  await evaluate("(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.installPromptUsed = true; return { outcome: 'dismissed' }; }; window.dispatchEvent(e); if (!e.defaultPrevented) throw Error('Prompt was not retained'); })()");
+  await click("#install-pwa");
+  await waitFor(() => evaluate("window.installPromptUsed && !document.querySelector('#install-pwa')"), "install onboarding prompt and fallback");
+  await screenshot("phase5-install-onboarding");
+  await click(".pwa-guide summary");
   await screenshot("mobile-onboarding");
   assert.match(await evaluate("document.documentElement.lang"), /^sq$/);
   await chosen("Mënyra e hapjes", "pin");
@@ -236,7 +267,7 @@ try {
 
   console.log(await evaluate("import('./tests/browser-checks.mjs').then(module => module.verifyIndexedDB())"));
   await waitFor(() => evaluate("Boolean(navigator.serviceWorker.controller)"), "service worker control");
-  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 35)"));
+  assert(await evaluate("caches.keys().then(async keys => (await (await caches.open(keys[0])).keys()).length === 37)"));
   await send("Network.enable");
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send("Page.reload");
@@ -445,6 +476,9 @@ try {
   console.log("PASS: 10,000 added transactions, page size 40, pagination, offline preserved filters, report periods, chart keyboard controls and summaries.");
   console.log("10,000-entry Chromium measurements (ms): unlock + list " + Math.round(unlockedMs) +
     ", first text query " + Math.round(queryMs) + ", report route " + Math.round(reportMs));
+  await verifyPwa({ send, base, prefix, currentRelease, nextRelease, failedRelease,
+    evaluate, go, waitFor, click, selector, screenshot, chosen, press, closed, title, submit, serveRelease: release => { servedRelease = release; },
+    serveAvailable: available => { originAvailable = available; } });
   assert.deepEqual(browserErrors, []);
   console.log("PASS: offline savings and withdrawals, borrowed and lent principal, repayments, custom category archive and restore, budget copying, recurrence and reload without duplicate posting");
   console.log("PASS: account creation, linked card, income, expense, fee transfer, edit, delete, undo and offline financial persistence");

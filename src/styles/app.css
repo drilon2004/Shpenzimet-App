@@ -134,7 +134,6 @@ dialog.sheet { margin: auto auto 0; padding-bottom: max(var(--s2), env(safe-area
 .recovery { display: flex; align-items: flex-start; gap: var(--s1); font-size: .9rem; }
 .recovery svg { width: 20px; }
 .loading { margin: var(--s4); color: var(--muted); }
-.update-button { display: flex; margin: 0 auto var(--s1); }
 @media (min-width: 540px) {
   .figure { grid-template-columns: auto 1fr; gap: var(--s2); }
   .modules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -311,3 +310,12 @@ textarea { font: inherit; width: 100%; min-height: 56px; resize: vertical; paddi
   .report-summary { grid-template-columns: 1fr 1fr 1.3fr 1fr; }
   .report-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.pwa-update { width: min(calc(100% - 32px), 1108px); margin: 0 auto var(--s1); padding: var(--s1) var(--s2);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1);
+  background: var(--secondary); color: var(--secondary-text); border-radius: var(--small-radius); }
+.pwa-panel { display: grid; gap: var(--s1); justify-items: start; }
+.pwa-panel h3 { font-size: 1rem; margin: var(--s1) 0 0; }
+.pwa-guide { margin-top: var(--s2); border-top: 1px solid var(--border); }
+.pwa-guide summary { min-height: 48px; align-content: center; cursor: pointer; font-weight: 650; }
+.offline-page { display: grid; gap: var(--s2); justify-items: start; }

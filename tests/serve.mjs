@@ -9,12 +9,14 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
   ".css": "text/css", ".json": "application/manifest+json", ".svg": "image/svg+xml",
   ".png": "image/png" };
 
-export function createStaticServer(prefix = "/") {
+export function createStaticServer(prefix = "/", override) {
   return createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
       if (!pathname.startsWith(prefix)) throw new Error("Outside mount");
-      const path = resolve(root, pathname.slice(prefix.length) || "index.html");
+      const relative = pathname.slice(prefix.length) || "index.html";
+      if (await override?.(relative, response)) return;
+      const path = resolve(root, relative);
       const type = types[extname(path)];
       if (!path.startsWith(resolve(root) + sep) || !type || !(await stat(path)).isFile()) {
         throw new Error("Not a static asset");

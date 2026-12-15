@@ -2,7 +2,7 @@
 
 Financat e mia is an Android-first progressive web app for personal and household finance. The interface is in Albanian and uses EUR. The static application uses HTML, CSS, JavaScript ES modules, IndexedDB, Web Crypto, and a service worker. It has no runtime dependencies.
 
-## Phase 4
+## Phase 5
 
 Create cash and bank accounts, or link a debit card to an existing bank account. A linked card has the bank account's balance and keeps its own activity history. Its balance is counted once in the overall total. Transfers between a bank account and one of its linked cards are rejected because both represent the same funds. A linked card has no opening balance of its own. Set an opening balance when creating a cash or bank account.
 
@@ -15,6 +15,8 @@ Recurring income and expense rules run after unlock and after creating or resumi
 The Reports tab shows cash and debt positions as of the selected end date. Income, expenses, and savings movements cover the selected interval. This Month and This Year are through today. Last Three Months includes the current partial month and the two preceding months. Previous Month uses the full month. Custom intervals include both endpoints and compare with the same number of immediately preceding days. Partial calendar comparisons align by day and clamp to the end of shorter months.
 
 Transaction search is local and ignores case and accents. Search by text or enter an exact amount in euros. Applied filters are encrypted in the vault and persist after a restart. Search text stays in the unlocked session and clears on lock. Filtered income, expenses, and net cover every matching row. The visible list shows 40 rows per page.
+
+The installable app is free and runs locally. It has no subscriptions, ads, paid services, backend, or external runtime dependencies. Android installation and offline readiness are explained during setup and in Settings. Settings also offers a persistent-storage request and reports the browser’s decision.
 
 ## Run locally
 
@@ -65,8 +67,22 @@ The current encrypted snapshot authenticates unlock and contains settings and pr
 
 A 12-character minimum applies to new passphrases, and a long, multiword passphrase is recommended. PBKDF2-HMAC-SHA256 uses 600,000 iterations and a fresh 128-bit salt per vault. AES-256-GCM uses a fresh random 96-bit IV and a 128-bit authentication tag per write. Associated data binds the local record purpose, ID, format version, vault ID, revision, credential mode and KDF parameters. The key is non-extractable and is held for the unlocked session. Browser memory is managed by the runtime, so releasing application references cannot guarantee physical erasure.
 
-After five unsuccessful attempts, the application starts a five-second delay, doubling it on further failures up to five minutes. This protects the app's interactive unlock screen. Copies of the encrypted vault can be tested offline, and a short PIN has limited resistance to that attack. The protection also depends on the device, browser, served code and operating system. Web storage can be cleared or evicted, and different origins use different storage. Phase 4 has no backup or credential recovery. Use fictional data during this phase. HTTPS and safe origin isolation are important for a public installation. GitHub Pages permits a meta CSP, while framing and worker-response policy require control of HTTP headers.
+After five unsuccessful attempts, the application starts a five-second delay, doubling it on further failures up to five minutes. This protects the app's interactive unlock screen. Copies of the encrypted vault can be tested offline, and a short PIN has limited resistance to that attack. The protection also depends on the device, browser, served code and operating system. Web storage can be cleared or evicted, and different origins use different storage. Phase 5 has no backup or credential recovery. Use fictional data during this phase. HTTPS and safe origin isolation are important for a public installation. GitHub Pages permits a meta CSP, while framing and worker-response policy require control of HTTP headers.
 
 ## Offline releases
 
-The service worker caches an allowlist of app assets only. When changing any cached asset in a later release, increment the cache version in `sw.js` and keep its file list current. The installed shell continues using its complete cache when an update fails to install. A waiting update activates when the previous clients close or through the app's update action. Public deployment is a separate approval step.
+The worker precaches the complete app from an allowlist of static files. It signals offline readiness only after it controls the page and confirms that all assets are cached. A failed release leaves the active release usable. If a cache is incomplete, the worker displays the offline fallback and can rebuild its complete cache when the same release is available online. It never opens IndexedDB, caches vault data, or handles backup files.
+
+Increment the release number in `sw.js` and keep its asset list current whenever a precached file changes. A waiting release activates when the last old client closes or through **Përditëso** from a single open app window. Close dialogs, finish or discard edited report dates, and wait for financial or settings writes to finish. The app keeps the encrypted vault through the reload. The first upgrade from the Phase 4 worker uses the standard close-all-windows flow because the old interface lacks the update handshake.
+
+Persistent browser storage reduces automatic eviction when granted. Users can still clear the site's data, and an origin change does not move data. Cache and IndexedDB names include the application and canonical path. Installations on different GitHub Pages project paths therefore use separate vault names, but apps on the same origin share the browser storage security boundary and quota. A custom domain, changed scheme, or different port has a different origin. A changed repository path uses a different local vault name even on the same origin. Backup export and restore remain in Phase 6. [MDN persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist)
+
+## GitHub Pages compatibility
+
+The root contains `.nojekyll` for direct static serving. A GitHub Free public project site can serve these files under `/<repository>/` over HTTPS. Keep the manifest, service worker and all asset directories together. Use the URL with its trailing slash and keep relative asset paths. GitHub Pages can log visits to the static site. The running app has no service that receives the encrypted vault or its contents. Actual publication requires separate approval. [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
+
+## Manual Phase 5 checks
+
+1. Open the app from an authorized HTTPS test URL in Chrome on Android. Expand the setup guide, create a fictional vault, and wait for **Gati për përdorim pa internet**. Use **Instalo aplikacionin** when offered or install from Chrome’s menu. Confirm the icon under your launcher’s mask and open the app in standalone mode.
+2. In Settings, choose **Kërko ruajtje të qëndrueshme** and check the displayed result. Enable airplane mode, fully close and reopen the installed app, then unlock. Create and edit fictional entries, use reports and filters, and check that the next offline launch retains the changes.
+3. With a test release waiting, leave a financial dialog or edited custom report dates open. Finish the work, close any other app windows, and select **Përditëso**. After reload, check the existing balances and preferences. Use Chrome DevTools to verify manifest scope, cache entries and the service worker. [Chrome installability checks](https://developer.chrome.com/blog/update-install-criteria)

@@ -93,14 +93,20 @@ export function reportsScreen(context) {
       error.textContent = context.messageFor(failure);
     }
   }
+  form.addEventListener("input", () => { form.dataset.updateDraft = ""; });
+  form.addEventListener("change", () => { form.dataset.updateDraft = ""; });
   option.addEventListener("change", () => {
     form.hidden = option.value !== "custom";
-    if (form.hidden) update({ mode: option.value }, true);
+    if (form.hidden) {
+      delete form.dataset.updateDraft;
+      update({ mode: option.value }, true);
+    }
     else start.focus();
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
     update({ mode: "custom", start: start.value, end: end.value }, true);
+    if (!error.textContent) delete form.dataset.updateDraft;
   });
   update(preference, false);
   return el("div", { class: "dashboard" }, el("section", { class: "card report-controls" },

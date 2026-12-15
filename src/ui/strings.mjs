@@ -23,11 +23,10 @@ export const copy = {
   quick: "Shto një veprim", upcoming: "Ky veprim do të ofrohet në një version të ardhshëm.",
   appearance: "Pamja", theme: "Tema", security: "Siguria", idle: "Kyçja pas pasivitetit",
   minutes: count => count === 1 ? "1 minutë" : String(count) + " minuta",
-  installation: "Instalimi dhe përdorimi pa internet", installHelp: "Në Android, hap menynë e shfletuesit dhe zgjidh instalimin ose shtimin në ekranin bazë.",
+  installation: "Instalimi dhe përdorimi pa internet",
   offlineReady: "Gati për përdorim pa internet", offlinePending: "Po përgatitet përdorimi pa internet…",
   offlineError: "Përdorimi pa internet nuk është ende gati. Provo ta hapësh sërish me internet.",
-  saved: "Cilësimet u ruajtën.", reload: "Rihape", update: "Një version i ri është gati.",
-  storageNotice: "Shfletuesi mund t’i heqë të dhënat lokale. Kopjet rezervë do të mundësohen në një version të ardhshëm."
+  saved: "Cilësimet u ruajtën.", reload: "Rihape"
 };
 
 export const themeLabels = { system: "Sipas sistemit", light: "E çelët", dark: "E errët" };

@@ -10,6 +10,8 @@ import { quickFinance } from "./views/finance.mjs";
 import { finance, financeErrors } from "./ui/finance-copy.mjs";
 import { p, planErrors } from "./ui/planning-copy.mjs";
 import { queryErrors } from "./ui/report-copy.mjs";
+import { createPwa } from "./services/pwa.mjs";
+import { pwaCopy, refreshPwa } from "./ui/pwa-panel.mjs";
 import { todayLocal } from "./utils/dates.mjs";
 
 const scope = new URL("../", import.meta.url);
@@ -17,8 +19,9 @@ const main = document.querySelector("main");
 const chrome = document.querySelector("#chrome");
 const navigation = document.querySelector("#navigation");
 const toast = document.querySelector("#toast");
+const updateRegion = document.querySelector("#pwa-update");
 const tabs = ["home", "transactions", "reports", "budgets", "settings"];
-const state = createStore({ phase: "loading", route: currentRoute(), offline: "offlinePending", revision: 0, month: todayLocal().slice(0, 7) });
+const state = createStore({ phase: "loading", route: currentRoute(), revision: 0, month: todayLocal().slice(0, 7) });
 const channel = typeof BroadcastChannel === "function" ?
   new BroadcastChannel("financat:" + scope.pathname) : null;
 let vault;
@@ -127,9 +130,22 @@ function financeContext() {
 
 let mutationPending = false;
 let processingRules = false;
+let settingsPending = false;
+let applyingUpdate = false;
+const pwa = createPwa(scope, {
+  render: () => refreshPwa(pwa, updateRegion, state.get().phase === "open"),
+  safeToUpdate: () => state.get().phase === "open" && !document.hidden &&
+    !sheet && !mutationPending && !processingRules && !settingsPending &&
+    !document.querySelector("form[data-update-draft]:not([hidden])"),
+  freeze: active => {
+    applyingUpdate = active;
+    for (const region of [main, chrome, navigation]) region.inert = active;
+  },
+  feedback: key => notify(pwaCopy[key])
+});
 
 async function processRules() {
-  if (processingRules || mutationPending || state.get().phase !== "open") return;
+  if (processingRules || mutationPending || settingsPending || applyingUpdate || state.get().phase !== "open") return;
   processingRules = true;
   const ticket = epoch;
   try {
@@ -152,7 +168,7 @@ async function processRules() {
 }
 
 async function runFinance(command, data) {
-  if (mutationPending || processingRules) return copy.busy;
+  if (mutationPending || processingRules || settingsPending || applyingUpdate) return copy.busy;
   mutationPending = true;
   const ticket = epoch;
   try {
@@ -196,10 +212,6 @@ function buildShell() {
 }
 
 state.subscribe((next, previous) => {
-  if (next.offline !== previous.offline) {
-    const status = document.querySelector("#offline-status");
-    if (status) status.textContent = copy[next.offline];
-  }
   if (next.phase === previous.phase && next.route === previous.route &&
       next.status === previous.status && next.problem === previous.problem &&
       next.revision === previous.revision && next.month === previous.month) {
@@ -215,7 +227,7 @@ state.subscribe((next, previous) => {
   if (open) {
     if (previous.phase !== "open") buildShell();
     updateNavigation(next.route);
-    const page = screen(next.route, { ...next, ...financeContext(), update, lock });
+    const page = screen(next.route, { ...next, ...financeContext(), update, lock, pwa });
     if (refresh) main.firstElementChild.replaceWith(page);
     else main.replaceChildren(page);
   } else {
@@ -232,6 +244,7 @@ state.subscribe((next, previous) => {
         el("p", { role: "alert" }, next.problem), retry));
     }
   }
+  refreshPwa(pwa, updateRegion, open);
   if (!refresh) main.querySelector("h1")?.focus();
 });
 
@@ -281,6 +294,11 @@ async function authenticate(mode, credential, confirmation) {
 async function update(patch) {
   const ticket = epoch;
   const previous = state.get().settings;
+  if (mutationPending || processingRules || settingsPending || applyingUpdate) {
+    notify(copy.busy);
+    return previous;
+  }
+  settingsPending = true;
   try {
     const settings = await vault.updateSettings(patch);
     if (ticket !== epoch) return previous;
@@ -294,6 +312,8 @@ async function update(patch) {
     if (errorCode(error) === "conflict") lock();
     else notify(messageFor(error));
     return previous;
+  } finally {
+    settingsPending = false;
   }
 }
 
@@ -315,44 +335,6 @@ function recordActivity() {
   enforceIdle();
 }
 
-async function prepareOffline() {
-  if (!("serviceWorker" in navigator)) return state.set({ offline: "offlineError" });
-  try {
-    const registration = await navigator.serviceWorker.register(new URL("sw.js", scope));
-    const showUpdate = () => {
-      if (!registration.waiting || !navigator.serviceWorker.controller ||
-          chrome.querySelector(".update-button")) return;
-      const updateButton = button(copy.update + " " + copy.reload, "secondary");
-      updateButton.classList.add("update-button");
-      updateButton.addEventListener("click", () => {
-        const waiting = registration.waiting;
-        if (!waiting) return location.reload();
-        navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
-        waiting.postMessage("activate");
-      });
-      chrome.append(updateButton);
-    };
-    const controlled = () => {
-      if (navigator.serviceWorker.controller) state.set({ offline: "offlineReady" });
-      showUpdate();
-    };
-    navigator.serviceWorker.addEventListener("controllerchange", controlled);
-    registration.addEventListener("updatefound", () => {
-      const worker = registration.installing;
-      worker?.addEventListener("statechange", () => {
-        showUpdate();
-        if (worker.state === "redundant" && !navigator.serviceWorker.controller) {
-          state.set({ offline: "offlineError" });
-        }
-      });
-    });
-    state.subscribe(next => { if (next.phase === "open") showUpdate(); });
-    controlled();
-  } catch {
-    state.set({ offline: "offlineError" });
-  }
-}
-
 async function start() {
   main.replaceChildren(loading());
   try {
@@ -366,7 +348,7 @@ async function start() {
     });
     vault = createVaultService(repository);
     await refreshGate();
-    void prepareOffline();
+    void pwa.start();
   } catch (error) {
     state.set({ phase: "error", problem: messageFor(error) });
   }

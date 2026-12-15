@@ -5,6 +5,7 @@ import { financeScreen, periodControl } from "./finance.mjs";
 import { reportsScreen } from "./reports.mjs";
 import { planningScreen } from "./planning.mjs";
 import { p } from "../ui/planning-copy.mjs";
+import { pwaCopy } from "../ui/pwa-panel.mjs";
 
 export function credentials(status, submit) {
   const setup = !status.exists;
@@ -63,10 +64,11 @@ export function credentials(status, submit) {
     el("div", { class: "gate-content" },
       el("h1", { tabindex: -1 }, setup ? copy.setup : copy.unlock),
       el("p", { class: "muted" }, setup ? copy.intro : copy.locked), form,
-      el("p", { class: "recovery" }, icon("lock"), copy.recovery)));
+      el("p", { class: "recovery" }, icon("lock"), copy.recovery),
+      setup ? el("details", { class: "pwa-guide" }, el("summary", {}, pwaCopy.guide), el("div", { "data-pwa-panel": "compact" })) : null));
 }
 
-function settingsPage(settings, update, lock, offline) {
+function settingsPage(settings, update, lock) {
   const theme = select(themeLabels, settings.theme);
   const idle = select(Object.fromEntries(idleOptions.map(value => [value, copy.minutes(value)])), settings.idleMinutes);
   const save = async (patch, source) => {
@@ -87,13 +89,12 @@ function settingsPage(settings, update, lock, offline) {
       el("a", { class: "button secondary", href: "#/categories" }, p.categories)),
     el("section", { class: "card" }, el("h2", {}, copy.security), field(copy.idle, idle), lockButton),
     el("section", { class: "card install-card" }, el("h2", {}, copy.installation),
-      el("p", { role: "status", id: "offline-status" }, copy[offline]),
-      el("p", { class: "muted" }, copy.installHelp), el("p", { class: "muted" }, copy.storageNotice)));
+      el("div", { "data-pwa-panel": "full" })));
 }
 
 export function screen(route, options) {
   const heading = el("header", { class: "page-heading" }, el("h1", { tabindex: -1 }, routes[route]));
-  const content = route === "settings" ? settingsPage(options.settings, options.update, options.lock, options.offline) :
+  const content = route === "settings" ? settingsPage(options.settings, options.update, options.lock) :
     route === "reports" ? reportsScreen(options) :
     ["budgets", "savings", "debts", "categories", "recurring"].includes(route) ?
       planningScreen(route, { ...options, periodControl, allowFuture: route === "budgets" }) :
