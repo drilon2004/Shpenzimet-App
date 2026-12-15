@@ -30,11 +30,6 @@ export const copy = {
 };
 
 export const themeLabels = { system: "Sipas sistemit", light: "E çelët", dark: "E errët" };
-export const actions = {
-  income: "Shto të ardhura", expense: "Shto shpenzim", transfer: "Transfero para",
-  savings: "Ndaj para për kursime", release: "Tërhiq nga kursimet",
-  borrow: "Merr hua", lend: "Jep hua", repayment: "Shëno një shlyerje"
-};
 
 export const errors = {
   credentials: "Fjalëkalimi ose PIN-i nuk përputhet, ose kasaforta është dëmtuar.",

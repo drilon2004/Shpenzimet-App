@@ -49,7 +49,7 @@ export function validateRestorable(snapshot) {
         (!row.bankId || row.archived || !accounts.get(row.bankId).archived));
     }
     for (const row of snapshot.categories) {
-      check(categoryIcons.includes(row.icon) || row.icon === "plus");
+      check(categoryIcons.includes(row.icon));
       check(optional(row.color, value => accountColors.includes(value)));
     }
     for (const row of snapshot.goals) {

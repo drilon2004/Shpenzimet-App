@@ -235,8 +235,14 @@ textarea { font: inherit; width: 100%; min-height: 56px; resize: vertical; paddi
 .budget-percent { font-weight: 750; color: var(--budget); }
 .planning-overview .card { justify-items: start; }
 .financial-alerts { background: var(--debt-soft); color: var(--debt); margin: 0; padding-inline-start: var(--s4); }
-.category-card .split { justify-content: flex-start; margin-bottom: var(--s1); }
+.category-grid { gap: var(--s1); margin-top: var(--s1); grid-template-columns: 1fr; }
+.category-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s1); padding: var(--s1) var(--s2); }
+.category-card .split { justify-content: flex-start; min-width: min(100%, 124px); flex: 1; }
 .category-card h3 { font-size: 1rem; }
+.category-card .plan-actions .button { padding-inline: var(--s1); font-size: .88rem; }
+@media (min-width: 920px) {
+  .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .plan-history { cursor: default; }
 
 

@@ -82,11 +82,16 @@ export function repaymentEditor(context, debt) {
   }), context);
 }
 
-const extraIcons = ["Shportë", "Autobus", "Karburant", "Faturë", "Shtëpi", "Shëndet", "Veshje", "Libër",
-  "Muzikë", "Ushqim", "Familje", "Vegla", "Avion", "Të tjera", "Çantë", "Orë", "Dhuratë"];
+const categoryIconLabels = {
+  ...iconLabels,
+  basket: "Shportë", bus: "Autobus", fuel: "Karburant", bill: "Faturë", home: "Shtëpi",
+  health: "Shëndet", shirt: "Veshje", book: "Libër", music: "Muzikë", food: "Ushqim",
+  people: "Familje", tools: "Vegla", plane: "Avion", dots: "Të tjera", case: "Çantë",
+  clock: "Orë", gift: "Dhuratë", plus: "Plus"
+};
 
 export function categoryEditor(context, row) {
-  const icons = { ...iconLabels, ...Object.fromEntries(categoryIcons.slice(4).map((key, index) => [key, extraIcons[index]])) };
+  const icons = Object.fromEntries(categoryIcons.map(key => [key, categoryIconLabels[key]]));
   const name = textInput("name", row?.name);
   const direction = select(flow, row?.direction ?? "expense");
   direction.disabled = Boolean(row);

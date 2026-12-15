@@ -170,10 +170,11 @@ function categories(context) {
       el("div", { class: "plan-actions" }, action(f.edit, context, () => categoryEditor(context, row)),
         command(row.archived ? p.restore : f.archive, context, "toggleCategory", row.id)));
   }
+  const ordered = [...context.snapshot.categories].sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
   return el("div", { class: "dashboard" }, el("div", { class: "plan-actions" },
     action(p.newCategory, context, () => categoryEditor(context), "primary")),
     ...["income", "expense"].map(kind => el("section", {}, el("h2", {}, kind === "income" ? f.income : f.expense),
-      el("div", { class: "plan-grid" }, ...context.snapshot.categories.filter(row => row.direction === kind && !row.archived).map(card)))),
+      el("div", { class: "plan-grid category-grid" }, ...ordered.filter(row => row.direction === kind && !row.archived).map(card)))),
     archived(context.snapshot.categories.filter(row => row.archived), card));
 }
 

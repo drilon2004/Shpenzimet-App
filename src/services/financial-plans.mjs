@@ -111,7 +111,7 @@ export function deleteDebt(snapshot, id) {
 }
 
 export const categoryIcons = [...accountIcons, "basket", "bus", "fuel", "bill", "home", "health", "shirt",
-  "book", "music", "food", "people", "tools", "plane", "dots", "case", "clock", "gift"];
+  "book", "music", "food", "people", "tools", "plane", "dots", "case", "clock", "gift", "plus"];
 
 export function saveCategory(snapshot, input) {
   const current = input.id && snapshot.categories.find(row => row.id === input.id);

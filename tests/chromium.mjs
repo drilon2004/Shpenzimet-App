@@ -341,10 +341,45 @@ try {
   await pageButton("Shto kategori");
   await openDialog();
   await fill({ name: "Mirëqenie provë" });
+  await chosen("Ikona", "health");
+  await chosen("Ngjyra", "purple");
   await press("Ruaj");
   await closed();
-  await evaluate("[...document.querySelectorAll('.category-card')].find(e => e.textContent.includes('Mirëqenie provë')).querySelector('.plan-command button').click()");
-  await waitFor(() => evaluate("document.querySelector('.archived-accounts')?.textContent.includes('Mirëqenie provë')"), "archived category");
+  const editCategory = name => evaluate("(() => { const card = [...document.querySelectorAll('.category-card')].find(row => row.querySelector('h3').textContent === " +
+    JSON.stringify(name) + "); card.querySelector('button').click(); })()");
+  const categoryWith = (name, color, path) => evaluate("(() => {const card = [...document.querySelectorAll('.category-card')].find(row => row.querySelector('h3').textContent === " +
+    JSON.stringify(name) + "); return Boolean(card?.querySelector('.tone-" + color + "') && card.querySelector('svg path').getAttribute('d').startsWith(" +
+    JSON.stringify(path) + "));})()");
+  await editCategory("Mirëqenie provë");
+  await fill({ name: "Mirëqenie e riemërtuar" });
+  await chosen("Ikona", "tools");
+  await chosen("Ngjyra", "amber");
+  await press("Ruaj");
+  await closed();
+  assert(await categoryWith("Mirëqenie e riemërtuar", "amber", "m14"));
+  await pageButton("Shto kategori");
+  await openDialog();
+  await fill({ name: "Përkthime provë" });
+  await chosen("Lloji", "income");
+  await chosen("Ikona", "book");
+  await chosen("Ngjyra", "blue");
+  await press("Ruaj");
+  await closed();
+  await editCategory("Përkthime provë");
+  await fill({ name: "Përkthime dhe redaktim" });
+  await chosen("Ikona", "gift");
+  await chosen("Ngjyra", "red");
+  await press("Ruaj");
+  await closed();
+  assert(await categoryWith("Përkthime dhe redaktim", "red", "M4 11"));
+  await editCategory("Të hyra shtesë");
+  assert(await evaluate("Array.from(document.querySelectorAll('dialog select')).some(control => control.value === 'plus')"));
+  await fill({ name: "Të hyra shtesë provë" });
+  await press("Ruaj");
+  await closed();
+  assert(await categoryWith("Të hyra shtesë provë", "blue", "M12 5"));
+  await evaluate("[...document.querySelectorAll('.category-card')].find(e => e.textContent.includes('Mirëqenie e riemërtuar')).querySelector('.plan-command button').click()");
+  await waitFor(() => evaluate("document.querySelector('.archived-accounts')?.textContent.includes('Mirëqenie e riemërtuar')"), "archived category");
   await evaluate("document.querySelector('.archived-accounts summary').click(); document.querySelector('.archived-accounts .plan-command button').click()");
   await waitFor(() => evaluate("!document.querySelector('.archived-accounts')"), "restored category");
   await screenshot("phase3-categories-mobile-dark");

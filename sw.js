@@ -1,5 +1,5 @@
 /* Increment the release when changing any precached asset. */
-const release = "6";
+const release = "7";
 const scope = new URL(self.registration.scope);
 const prefix = "financat:" + scope.pathname + ":";
 const cacheName = prefix + release;
